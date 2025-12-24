@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign In Error - Plan And Pantry</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            padding: 40px 20px;
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+            color: white;
+            text-align: center;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+        
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 400px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+        }
+        
+        h1 {
+            margin: 0 0 20px 0;
+            font-size: 28px;
+            font-weight: 600;
+        }
+        
+        p {
+            margin: 0 0 15px 0;
+            font-size: 16px;
+            line-height: 1.5;
+            opacity: 0.9;
+        }
+        
+        .error-details {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 20px;
+            margin: 20px 0;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            font-family: monospace;
+            font-size: 14px;
+            text-align: left;
+            word-break: break-word;
+        }
+        
+        .actions {
+            margin-top: 30px;
+        }
+        
+        .button {
+            display: inline-block;
+            padding: 12px 24px;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            font-weight: 500;
+            margin: 0 10px;
+            transition: all 0.2s;
+        }
+        
+        .button:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-1px);
+        }
+        
+        .footer {
+            margin-top: 30px;
+            font-size: 12px;
+            opacity: 0.7;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="icon">❌</div>
+        <h1>Sign In Failed</h1>
+        <p>There was a problem signing you in to Plan And Pantry.</p>
+        
+        {% if error %}
+        <div class="error-details">
+            <strong>Error:</strong> {{ error }}
+        </div>
+        {% endif %}
+        
+        <p>Please try signing in again. If the problem persists, make sure you're using the same Google account that you use with Plan And Pantry.</p>
+        
+        <div class="actions">
+            <a href="javascript:window.close()" class="button">Close Tab</a>
+            <a href="/extension-auth" class="button">Try Again</a>
+        </div>
+        
+        <div class="footer">
+            You can safely close this tab and try again.
+        </div>
+    </div>
+
+    <script>
+        // Send error message to extension
+        function sendErrorToExtension() {
+            try {
+                window.postMessage({
+                    type: 'PLAN_AND_PANTRY_OAUTH_ERROR',
+                    source: 'planandpantry-oauth',
+                    success: false,
+                    error: {{ error|tojson if error else '\"Unknown error\"' }},
+                    timestamp: Date.now()
+                }, '*');
+                
+                console.log('OAuth error message sent to extension');
+                
+            } catch (error) {
+                console.error('Error sending error message to extension:', error);
+            }
+        }
+        
+        // Send error message when page loads
+        document.addEventListener('DOMContentLoaded', sendErrorToExtension);
+        
+        // Also send after a short delay
+        setTimeout(sendErrorToExtension, 500);
+    </script>
+</body>
+</html>

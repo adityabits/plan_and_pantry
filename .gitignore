@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+.venv/
+
+# Flask
+instance/
+.webassets-cache
+flask_session/
+*.db
+
+#chrome extension
+chrome_extension.crx
+chrome_extension.pem
+
+# Environment variables
+.env
+.env.local
+.env.production
+env.yaml
+
+# Temporary credential files
+encoded_creds.txt
+secret_key.txt
+credentials.json
+*credentials*.json
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+
+# Logs
+*.log

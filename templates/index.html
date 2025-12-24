@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plan And Pantry</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='icon128.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <!-- Markdown parsing -->
+    <script src="https://cdn.jsdelivr.net/npm/marked@4.3.0/marked.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <div class="header-top">
+                <div class="header-left">
+                    <div class="dropdown">
+                        <button class="dropdown-btn">☰</button>
+                        <div class="dropdown-content">
+                            <button id="viewFavorites" class="dropdown-item">📚 View Favorites</button>
+                            <button id="viewIngredients" class="dropdown-item">🥕 View Ingredients</button>
+                            <button id="viewPreferences" class="dropdown-item">⚙️ View Preferences</button>
+                            <button id="clearHistory" class="dropdown-item">🗑️ Clear Chat</button>
+                        </div>
+                    </div>
+                    <h1 class="mobile-title">
+                        <img src="{{ url_for('static', filename='icon128.png') }}" alt="Plan And Pantry" class="header-icon">
+                        Plan And Pantry
+                    </h1>
+                </div>
+                <div class="header-right">
+                    {% if session.user %}
+                    <div class="user-profile-mobile">
+                        {% if session.user.picture %}
+                        <img src="{{ session.user.picture }}" alt="Profile" class="user-avatar-mobile">
+                        {% endif %}
+                        <div class="user-dropdown">
+                            <button class="user-dropdown-btn">{{ session.user.name.split()[0] }}</button>
+                            <div class="user-dropdown-content">
+                                <span class="user-email">{{ session.user.email }}</span>
+                                <a href="{{ url_for('logout') }}" class="logout-btn">Logout</a>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </header>
+
+
+        <main class="main-content">
+            <div class="chat-container">
+                <div id="chatMessages" class="chat-messages">
+                    <div class="message assistant-message">
+                        <div class="message-content">
+                            <p>👋 Welcome to <strong>Plan And Pantry</strong>! I'm your AI meal planning assistant.</p>
+                            <p>I can help you track your pantry/ fridge and favorite recipes, and use these to plan meals and create shopping lists. To get started, I'd love to learn about your cooking style!</p>
+                            <p>🍳 <strong>Try asking me:</strong></p>
+                            <ul>
+                                <li>"What should I cook this week?"</li>
+                                <li>"I have chicken and leftover rice in my fridge"</li>
+                                <li>"I'm out of broccoli and spinach"</li>
+                                <li>"Add pasta carbonara to my favorites"</li>
+                                <li>"Add to favorites https://www.allrecipes.com/recipe/11970/easy-chicken-alfredo/"</li>
+                                <li>"I'm vegetarian and love quick meals"</li>
+                            </ul>
+                            <p>You can also send me a voice chat!</p>
+                            <p>What would you like to cook or plan today?</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="chat-input-container">
+                    <div class="input-group">
+                        <input type="text" id="userInput" placeholder="Ask me about meal planning..." maxlength="500">
+                        <button id="voiceButton" class="voice-btn" title="Record voice message and send automatically">🎤</button>
+                        <button id="sendButton">Send</button>
+                    </div>
+                    <div id="loadingIndicator" class="loading-indicator" style="display: none;">
+                        <span>🤔 Thinking...</span>
+                    </div>
+                    <div id="voiceIndicator" class="voice-indicator" style="display: none;">
+                        <span class="recording-pulse">🔴 Recording... Click to stop</span>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal for displaying data -->
+    <div id="dataModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2 id="modalTitle"></h2>
+            <div id="modalBody"></div>
+        </div>
+    </div>
+
+    <!-- Modal for adding items manually -->
+    <div id="addModal" class="modal">
+        <div class="modal-content">
+            <span class="close" id="addModalClose">&times;</span>
+            <h2 id="addModalTitle">Add Item</h2>
+            <div id="addModalBody">
+                <!-- Dynamic form content will be inserted here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Chat functionality
+        const chatMessages = document.getElementById('chatMessages');
+        const userInput = document.getElementById('userInput');
+        const sendButton = document.getElementById('sendButton');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+
+        // Configure marked for safe markdown parsing
+        marked.setOptions({
+            breaks: true,
+            gfm: true,
+            sanitize: false,
+            smartLists: true,
+            smartypants: true
+        });
+
+        function addMessage(content, isUser = false) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${isUser ? 'user-message' : 'assistant-message'}`;
+            
+            const contentDiv = document.createElement('div');
+            contentDiv.className = 'message-content';
+            
+            if (isUser) {
+                // User messages: simple text with line breaks
+                const formattedContent = content.replace(/\n/g, '<br>');
+                contentDiv.innerHTML = formattedContent;
+            } else {
+                // Assistant messages: parse markdown
+                try {
+                    const markdownHtml = marked.parse(content);
+                    contentDiv.innerHTML = markdownHtml;
+                } catch (error) {
+                    console.error('Markdown parsing error:', error);
+                    // Fallback to simple line breaks
+                    const formattedContent = content.replace(/\n/g, '<br>');
+                    contentDiv.innerHTML = formattedContent;
+                }
+            }
+            
+            messageDiv.appendChild(contentDiv);
+            chatMessages.appendChild(messageDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function sendMessage() {
+            const message = userInput.value.trim();
+            if (!message) return;
+
+            // Add user message to chat
+            addMessage(message, true);
+            
+            // Clear input and show loading
+            userInput.value = '';
+            loadingIndicator.style.display = 'block';
+            sendButton.disabled = true;
+
+            // Send to backend
+            fetch('/chat', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ message: message })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    addMessage(`Error: ${data.error}`);
+                } else {
+                    addMessage(data.response);
+                }
+            })
+            .catch(error => {
+                addMessage(`Error: ${error.message}`);
+            })
+            .finally(() => {
+                loadingIndicator.style.display = 'none';
+                sendButton.disabled = false;
+                userInput.focus();
+            });
+        }
+
+        // Event listeners
+        sendButton.addEventListener('click', sendMessage);
+        userInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+        // Voice recording functionality
+        const voiceButton = document.getElementById('voiceButton');
+        const voiceIndicator = document.getElementById('voiceIndicator');
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let isRecording = false;
+
+        voiceButton.addEventListener('click', toggleVoiceRecording);
+
+        async function toggleVoiceRecording() {
+            if (!isRecording) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ 
+                        audio: {
+                            echoCancellation: true,
+                            noiseSuppression: true,
+                            sampleRate: 44100
+                        } 
+                    });
+                    
+                    mediaRecorder = new MediaRecorder(stream, {
+                        mimeType: 'audio/webm;codecs=opus'
+                    });
+                    
+                    audioChunks = [];
+                    
+                    mediaRecorder.ondataavailable = function(event) {
+                        if (event.data.size > 0) {
+                            audioChunks.push(event.data);
+                        }
+                    };
+                    
+                    mediaRecorder.onstop = function() {
+                        const audioBlob = new Blob(audioChunks, { type: 'audio/webm;codecs=opus' });
+                        transcribeAudio(audioBlob);
+                        
+                        // Stop all audio tracks
+                        stream.getTracks().forEach(track => track.stop());
+                    };
+                    
+                    mediaRecorder.start();
+                    isRecording = true;
+                    
+                    // Update UI
+                    voiceButton.classList.add('recording');
+                    voiceButton.textContent = '⏹️';
+                    voiceButton.title = 'Click to stop recording';
+                    voiceIndicator.style.display = 'block';
+                    
+                } catch (error) {
+                    console.error('Error accessing microphone:', error);
+                    alert('Unable to access microphone. Please check your browser permissions.');
+                }
+            } else {
+                stopRecording();
+            }
+        }
+
+        function stopRecording() {
+            if (mediaRecorder && isRecording) {
+                mediaRecorder.stop();
+                isRecording = false;
+                
+                // Update UI
+                voiceButton.classList.remove('recording');
+                voiceButton.textContent = '🎤';
+                voiceButton.title = 'Click to record voice';
+                voiceIndicator.style.display = 'none';
+            }
+        }
+
+        async function transcribeAudio(audioBlob) {
+            try {
+                // Show transcription loading
+                voiceIndicator.innerHTML = '<span style="color: #007bff;">🔄 Transcribing...</span>';
+                voiceIndicator.style.display = 'block';
+                
+                const formData = new FormData();
+                formData.append('audio', audioBlob, 'recording.webm');
+                
+                const response = await fetch('/api/transcribe', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const result = await response.json();
+                
+                if (result.success && result.text) {
+                    const transcribedText = result.text.trim();
+                    
+                    // Show transcription success briefly
+                    voiceIndicator.innerHTML = '<span style="color: #28a745;">✅ Transcribed - Sending...</span>';
+                    
+                    // Combine with any existing text in the input
+                    const currentText = userInput.value.trim();
+                    let finalMessage;
+                    
+                    if (currentText && !currentText.endsWith('.') && !currentText.endsWith('!') && !currentText.endsWith('?')) {
+                        finalMessage = currentText + ' ' + transcribedText;
+                    } else {
+                        finalMessage = currentText + (currentText ? ' ' : '') + transcribedText;
+                    }
+                    
+                    // Clear the input field and send the message automatically
+                    userInput.value = finalMessage;
+                    
+                    // Hide voice indicator and send the message automatically
+                    setTimeout(() => {
+                        voiceIndicator.style.display = 'none';
+                        sendMessage(); // Automatically send the transcribed message
+                    }, 500);
+                    
+                } else {
+                    throw new Error(result.error || 'Transcription failed');
+                }
+                
+            } catch (error) {
+                console.error('Transcription error:', error);
+                voiceIndicator.innerHTML = '<span style="color: #dc3545;">❌ Transcription failed</span>';
+                setTimeout(() => {
+                    voiceIndicator.style.display = 'none';
+                }, 3000);
+            }
+        }
+
+
+        // Modal functionality
+        const modal = document.getElementById('dataModal');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalBody = document.getElementById('modalBody');
+        const closeModal = document.querySelector('.close');
+
+        closeModal.addEventListener('click', () => {
+            modal.style.display = 'none';
+        });
+
+        window.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                modal.style.display = 'none';
+            }
+        });
+
+        // Sidebar actions
+        document.getElementById('viewFavorites').addEventListener('click', function() {
+            fetch('/favorites')
+                .then(response => response.json())
+                .then(data => {
+                    modalTitle.innerHTML = `📚 Your ${data.count} Favorite Recipes <button class="add-btn" onclick="showAddForm('favorite')">+ Add Recipe</button>`;
+                    if (data.favorites.length > 0) {
+                        // Group recipes by category
+                        const categorizedRecipes = {};
+                        const uncategorized = [];
+                        
+                        data.favorites.forEach(favorite => {
+                            const category = favorite.category;
+                            if (category) {
+                                if (!categorizedRecipes[category]) {
+                                    categorizedRecipes[category] = [];
+                                }
+                                categorizedRecipes[category].push(favorite);
+                            } else {
+                                uncategorized.push(favorite);
+                            }
+                        });
+                        
+                        const hasCategories = Object.keys(categorizedRecipes).length > 0;
+
+                        if (hasCategories) {
+                            // Create tabbed interface
+                            let content = '<div class="category-tabs">';
+                            const categories = Object.keys(categorizedRecipes).sort();
+
+                            // Always add "All" tab at the beginning to show all recipes
+                            categories.unshift('All');
+
+                            // Create tab buttons
+                            categories.forEach((category, index) => {
+                                const isActive = index === 0 ? 'active' : '';
+                                const displayName = category.charAt(0).toUpperCase() + category.slice(1);
+                                content += `<button class="tab-btn ${isActive}" onclick="showCategoryTab('${category}')">${displayName}</button>`;
+                            });
+                            content += '</div>';
+
+                            // Create tab content
+                            categories.forEach((category, index) => {
+                                const isActive = index === 0 ? 'active' : '';
+                                let recipes;
+
+                                // "All" tab shows all recipes (categorized + uncategorized)
+                                if (category === 'All') {
+                                    recipes = data.favorites;  // Show all recipes
+                                } else {
+                                    recipes = categorizedRecipes[category];
+                                }
+
+                                content += `<div class="tab-content ${isActive}" id="tab-${category}">`;
+                                content += '<ul class="favorites-list">';
+
+                                recipes.forEach(favorite => {
+                                    content += createFavoriteItemHTML(favorite);
+                                });
+
+                                content += '</ul></div>';
+                            });
+
+                            modalBody.innerHTML = content;
+                        } else {
+                            // No categories, show simple list
+                            let content = '<ul class="favorites-list">';
+                            data.favorites.forEach(favorite => {
+                                content += createFavoriteItemHTML(favorite);
+                            });
+                            content += '</ul>';
+                            modalBody.innerHTML = content;
+                        }
+                    } else {
+                        modalBody.innerHTML = '<p>No favorite recipes loaded.</p>';
+                    }
+                    modal.style.display = 'block';
+                })
+                .catch(error => {
+                    alert('Error loading favorites: ' + error.message);
+                });
+        });
+
+        document.getElementById('viewIngredients').addEventListener('click', function() {
+            fetch('/ingredients')
+                .then(response => response.json())
+                .then(data => {
+                    modalTitle.innerHTML = `🥕 Your ${data.count} Ingredients <button class="add-btn" onclick="showAddForm('ingredient')">+ Add Ingredient</button>`;
+                    if (data.ingredients.length > 0) {
+                        let content = '<ul class="ingredients-list">';
+                        data.ingredients.forEach(ingredient => {
+                            content += '<li class="ingredient-item">';
+                            content += '<div class="item-content">';
+                            content += `<span class="ingredient-name">${ingredient}</span>`;
+                            content += '</div>';
+                            content += `<button class="delete-btn" onclick="deleteItem('ingredient', '${ingredient.replace(/'/g, "\\'")}')">✕</button>`;
+                            content += '</li>';
+                        });
+                        content += '</ul>';
+                        modalBody.innerHTML = content;
+                    } else {
+                        modalBody.innerHTML = '<p>No ingredients loaded.</p>';
+                    }
+                    modal.style.display = 'block';
+                })
+                .catch(error => {
+                    alert('Error loading ingredients: ' + error.message);
+                });
+        });
+
+        document.getElementById('viewPreferences').addEventListener('click', function() {
+            fetch('/preferences')
+                .then(response => response.json())
+                .then(data => {
+                    modalTitle.innerHTML = `⚙️ Your ${data.count} Preferences <button class="add-btn" onclick="showAddForm('preference')">+ Add Preference</button>`;
+                    if (data.preferences.length > 0) {
+                        let content = '<ul class="preferences-list">';
+                        data.preferences.forEach(preference => {
+                            content += '<li class="preference-item">';
+                            content += '<div class="item-content">';
+                            content += `<span class="preference-name">${preference}</span>`;
+                            content += '</div>';
+                            content += `<button class="delete-btn" onclick="deleteItem('preference', '${preference.replace(/'/g, "\\'")}')">✕</button>`;
+                            content += '</li>';
+                        });
+                        content += '</ul>';
+                        modalBody.innerHTML = content;
+                    } else {
+                        modalBody.innerHTML = '<p>No preferences loaded.</p>';
+                    }
+                    modal.style.display = 'block';
+                })
+                .catch(error => {
+                    alert('Error loading preferences: ' + error.message);
+                });
+        });
+
+        document.getElementById('clearHistory').addEventListener('click', function() {
+            if (confirm('Clear chat history?')) {
+                fetch('/clear_history', { method: 'POST' })
+                    .then(response => response.json())
+                    .then(data => {
+                        // Clear chat messages except welcome message
+                        const messages = chatMessages.querySelectorAll('.message');
+                        for (let i = 1; i < messages.length; i++) {
+                            messages[i].remove();
+                        }
+                    })
+                    .catch(error => {
+                        alert('Error clearing history: ' + error.message);
+                    });
+            }
+        });
+
+
+        // Mobile dropdown functionality
+        document.querySelector('.dropdown-btn').addEventListener('click', function(e) {
+            e.stopPropagation();
+            document.querySelector('.dropdown-content').classList.toggle('show');
+        });
+
+        document.querySelector('.user-dropdown-btn').addEventListener('click', function(e) {
+            e.stopPropagation();
+            document.querySelector('.user-dropdown-content').classList.toggle('show');
+        });
+
+        // Close dropdowns when clicking outside
+        window.addEventListener('click', function() {
+            document.querySelectorAll('.dropdown-content, .user-dropdown-content').forEach(dropdown => {
+                dropdown.classList.remove('show');
+            });
+        });
+
+        // Delete item function
+        function deleteItem(type, name) {
+            if (!confirm(`Are you sure you want to delete "${name}"?`)) {
+                return;
+            }
+
+            const endpoint = `/${type === 'favorite' ? 'favorites' : type + 's'}/${encodeURIComponent(name)}`;
+            
+            fetch(endpoint, { method: 'DELETE' })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        // Refresh the modal by clicking the appropriate button
+                        if (type === 'favorite') {
+                            document.getElementById('viewFavorites').click();
+                        } else if (type === 'ingredient') {
+                            document.getElementById('viewIngredients').click();
+                        } else if (type === 'preference') {
+                            document.getElementById('viewPreferences').click();
+                        }
+                    } else {
+                        alert(`Error deleting ${type}: ${data.error}`);
+                    }
+                })
+                .catch(error => {
+                    alert(`Error deleting ${type}: ${error.message}`);
+                });
+        }
+
+        // Helper function to create favorite item HTML
+        function createFavoriteItemHTML(favorite) {
+            const name = favorite.name || 'Unnamed Recipe';
+            const url = favorite.url;
+            const ingredients = favorite.ingredients || [];
+            const category = favorite.category;
+            
+            let content = '<li class="favorite-item">';
+            content += '<div class="item-content">';
+            
+            // Recipe name and URL
+            if (url) {
+                content += `<div class="favorite-name"><a href="${url}" target="_blank" rel="noopener noreferrer">${name}</a> 🔗</div>`;
+            } else {
+                content += `<div class="favorite-name">${name}</div>`;
+            }
+            
+            // Category if available
+            if (category) {
+                const displayCategory = category.charAt(0).toUpperCase() + category.slice(1);
+                content += `<div class="favorite-category">📂 ${displayCategory}</div>`;
+            }
+            
+            // Ingredients if available
+            if (ingredients.length > 0) {
+                content += '<div class="favorite-ingredients">🥄 <em>' + ingredients.join(', ') + '</em></div>';
+            }
+            
+            content += '</div>';
+            content += `<button class="delete-btn" onclick="deleteItem('favorite', '${name.replace(/'/g, "\\'")}')">✕</button>`;
+            content += '</li>';
+            
+            return content;
+        }
+
+        // Function to switch between category tabs
+        function showCategoryTab(categoryName) {
+            // Hide all tab contents
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            
+            // Remove active class from all tab buttons
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            // Show selected tab content
+            const selectedTab = document.getElementById(`tab-${categoryName}`);
+            if (selectedTab) {
+                selectedTab.classList.add('active');
+            }
+            
+            // Add active class to clicked tab button
+            event.target.classList.add('active');
+        }
+
+        // Add modal functionality
+        const addModal = document.getElementById('addModal');
+        const addModalTitle = document.getElementById('addModalTitle');
+        const addModalBody = document.getElementById('addModalBody');
+        const addModalClose = document.getElementById('addModalClose');
+
+        addModalClose.addEventListener('click', () => {
+            addModal.style.display = 'none';
+        });
+
+        window.addEventListener('click', (e) => {
+            if (e.target === addModal) {
+                addModal.style.display = 'none';
+            }
+        });
+
+        // Function to show add forms
+        function showAddForm(type) {
+            addModalTitle.textContent = `Add ${type.charAt(0).toUpperCase() + type.slice(1)}`;
+            
+            if (type === 'favorite') {
+                addModalBody.innerHTML = `
+                    <form id="addFavoriteForm">
+                        <div class="form-group">
+                            <label for="recipeName">Recipe Name *</label>
+                            <input type="text" id="recipeName" name="recipeName" required maxlength="100">
+                        </div>
+                        <div class="form-group">
+                            <label for="recipeUrl">URL (optional)</label>
+                            <input type="url" id="recipeUrl" name="recipeUrl" placeholder="https://...">
+                        </div>
+                        <div class="form-group">
+                            <label for="recipeCategory">Category (optional)</label>
+                            <input type="text" id="recipeCategory" name="recipeCategory" placeholder="e.g., dinner, breakfast, dessert, snack, salad">
+                        </div>
+                        <div class="form-group">
+                            <label for="recipeIngredients">Ingredients (optional)</label>
+                            <textarea id="recipeIngredients" name="recipeIngredients" rows="4" placeholder="Enter ingredients separated by commas or new lines"></textarea>
+                        </div>
+                        <div class="form-actions">
+                            <button type="button" onclick="addModal.style.display='none'" class="btn-secondary">Cancel</button>
+                            <button type="submit" class="btn-primary">Add Recipe</button>
+                        </div>
+                    </form>
+                `;
+                document.getElementById('addFavoriteForm').addEventListener('submit', handleAddFavorite);
+            } else if (type === 'ingredient') {
+                addModalBody.innerHTML = `
+                    <form id="addIngredientForm">
+                        <div class="form-group">
+                            <label for="ingredientName">Ingredient Name *</label>
+                            <input type="text" id="ingredientName" name="ingredientName" required maxlength="50">
+                        </div>
+                        <div class="form-actions">
+                            <button type="button" onclick="addModal.style.display='none'" class="btn-secondary">Cancel</button>
+                            <button type="submit" class="btn-primary">Add Ingredient</button>
+                        </div>
+                    </form>
+                `;
+                document.getElementById('addIngredientForm').addEventListener('submit', handleAddIngredient);
+            } else if (type === 'preference') {
+                addModalBody.innerHTML = `
+                    <form id="addPreferenceForm">
+                        <div class="form-group">
+                            <label for="preferenceName">Preference *</label>
+                            <input type="text" id="preferenceName" name="preferenceName" required maxlength="50" placeholder="e.g., vegetarian, gluten-free, quick meals">
+                        </div>
+                        <div class="form-actions">
+                            <button type="button" onclick="addModal.style.display='none'" class="btn-secondary">Cancel</button>
+                            <button type="submit" class="btn-primary">Add Preference</button>
+                        </div>
+                    </form>
+                `;
+                document.getElementById('addPreferenceForm').addEventListener('submit', handleAddPreference);
+            }
+            
+            addModal.style.display = 'block';
+        }
+
+        // Handle form submissions
+        function handleAddFavorite(e) {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const recipeName = formData.get('recipeName').trim();
+            const recipeUrl = formData.get('recipeUrl').trim();
+            const recipeCategory = formData.get('recipeCategory');
+            const recipeIngredients = formData.get('recipeIngredients').trim();
+            
+            const data = { name: recipeName };
+            if (recipeUrl) data.url = recipeUrl;
+            if (recipeCategory) data.category = recipeCategory;
+            if (recipeIngredients) {
+                data.ingredients = recipeIngredients.split(/[,\n]/).map(ing => ing.trim()).filter(ing => ing);
+            }
+            
+            fetch('/api/favorites', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    addModal.style.display = 'none';
+                    document.getElementById('viewFavorites').click(); // Refresh favorites list
+                } else {
+                    alert('Error adding recipe: ' + result.error);
+                }
+            })
+            .catch(error => {
+                alert('Error adding recipe: ' + error.message);
+            });
+        }
+
+        function handleAddIngredient(e) {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const ingredientName = formData.get('ingredientName').trim();
+            
+            fetch('/api/ingredients', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: ingredientName })
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    addModal.style.display = 'none';
+                    document.getElementById('viewIngredients').click(); // Refresh ingredients list
+                } else {
+                    alert('Error adding ingredient: ' + result.error);
+                }
+            })
+            .catch(error => {
+                alert('Error adding ingredient: ' + error.message);
+            });
+        }
+
+        function handleAddPreference(e) {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const preferenceName = formData.get('preferenceName').trim();
+            
+            fetch('/api/preferences', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: preferenceName })
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    addModal.style.display = 'none';
+                    document.getElementById('viewPreferences').click(); // Refresh preferences list
+                } else {
+                    alert('Error adding preference: ' + result.error);
+                }
+            })
+            .catch(error => {
+                alert('Error adding preference: ' + error.message);
+            });
+        }
+
+        // Make functions globally accessible
+        window.deleteItem = deleteItem;
+        window.showCategoryTab = showCategoryTab;
+        window.createFavoriteItemHTML = createFavoriteItemHTML;
+        window.showAddForm = showAddForm;
+
+        // Focus on input when page loads
+        userInput.focus();
+    </script>
+</body>
+</html>

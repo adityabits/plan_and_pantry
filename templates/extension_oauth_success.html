@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign In Successful - Plan And Pantry</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            padding: 40px 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-align: center;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+        
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 400px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+        
+        h1 {
+            margin: 0 0 20px 0;
+            font-size: 28px;
+            font-weight: 600;
+        }
+        
+        p {
+            margin: 0 0 15px 0;
+            font-size: 16px;
+            line-height: 1.5;
+            opacity: 0.9;
+        }
+        
+        .user-info {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 20px;
+            margin: 20px 0;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .user-avatar {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            margin: 0 auto 15px;
+            display: block;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+        }
+        
+        .user-name {
+            font-weight: 600;
+            font-size: 18px;
+            margin-bottom: 5px;
+        }
+        
+        .user-email {
+            opacity: 0.8;
+            font-size: 14px;
+        }
+        
+        .loading {
+            margin-top: 20px;
+            font-size: 14px;
+            opacity: 0.8;
+        }
+        
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-top: 2px solid white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+            vertical-align: middle;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .footer {
+            margin-top: 30px;
+            font-size: 12px;
+            opacity: 0.7;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="icon">✅</div>
+        <h1>Sign In Successful!</h1>
+        <p>You have successfully signed in to Plan And Pantry.</p>
+        
+        {% if user_data %}
+        <div class="user-info">
+            {% if user_data.picture %}
+            <img src="{{ user_data.picture }}" alt="Profile" class="user-avatar">
+            {% endif %}
+            <div class="user-name">{{ user_data.name or 'User' }}</div>
+            <div class="user-email">{{ user_data.email or '' }}</div>
+        </div>
+        {% endif %}
+        
+        <div class="loading">
+            <div class="spinner"></div>
+            Returning to extension...
+        </div>
+        
+        <div class="footer">
+            This tab will close automatically.
+        </div>
+    </div>
+
+    <script>
+        // Send success message to extension
+        function sendToExtension() {
+            try {
+                // Send message to extension
+                window.postMessage({
+                    type: 'PLAN_AND_PANTRY_OAUTH_SUCCESS',
+                    source: 'planandpantry-oauth',
+                    success: true,
+                    timestamp: Date.now()
+                }, '*');
+                
+                console.log('OAuth success message sent to extension');
+                
+                // Close tab after a short delay
+                setTimeout(() => {
+                    window.close();
+                }, 2000);
+                
+            } catch (error) {
+                console.error('Error sending message to extension:', error);
+                // Still try to close after delay
+                setTimeout(() => {
+                    window.close();
+                }, 3000);
+            }
+        }
+        
+        // Send message when page loads
+        document.addEventListener('DOMContentLoaded', sendToExtension);
+        
+        // Also send after a short delay in case DOMContentLoaded already fired
+        setTimeout(sendToExtension, 500);
+    </script>
+</body>
+</html>

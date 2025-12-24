@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Access Denied - AI Meal Planner</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <div class="error-container">
+            <h1>🔒 Access Denied</h1>
+            <div class="error-message">
+                <p>Sorry, <strong>{{ email }}</strong> is not authorized to access this application.</p>
+                <p>This is a private meal planner for family and friends only.</p>
+            </div>
+            <div class="error-help">
+                <h3>What you can do:</h3>
+                <ul>
+                    <li>Contact the administrator if you should have access</li>
+                    <li><a href="{{ url_for('logout') }}">Try logging in with a different Google account</a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

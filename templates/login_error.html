@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login Error - AI Meal Planner</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <div class="error-container">
+            <h1>❌ Login Error</h1>
+            <div class="error-message">
+                <p>There was an error during the login process:</p>
+                <p><strong>{{ error }}</strong></p>
+            </div>
+            <div class="error-help">
+                <h3>Try again:</h3>
+                <ul>
+                    <li><a href="{{ url_for('login') }}" class="retry-link">Login with Google</a></li>
+                    <li>Make sure you're using a Google account</li>
+                    <li>Check that cookies are enabled in your browser</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

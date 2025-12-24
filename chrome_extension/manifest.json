@@ -1,0 +1,39 @@
+{
+  "manifest_version": 3,
+  "name": "Plan And Pantry Recipe Saver",
+  "version": "2.1.1",
+  "description": "Save recipes from any webpage to your Plan And Pantry favorites using AI parsing",
+  
+  "permissions": [
+    "activeTab",
+    "storage",
+    "tabs",
+    "scripting"
+  ],
+  
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Save Recipe to Plan And Pantry"
+  },
+  
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  
+  "background": {
+    "service_worker": "background.js"
+  },
+  
+  "icons": {
+    "128": "icons/icon128.png"
+  },
+  
+  "host_permissions": [
+    "https://planandpantry.com/*",
+    "http://localhost:*/*"
+  ]
+}
