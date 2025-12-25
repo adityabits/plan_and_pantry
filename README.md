@@ -1,107 +1,236 @@
-# Meal Planner Chat App
+# Plan And Pantry 🍳
 
-A terminal-based AI meal planner that uses Google Gemini and integrates with Google Sheets to access your favorite recipes.
+An AI-powered meal planning web application that helps you manage recipes, track pantry items, and discover new recipes using intelligent search.
 
-## Features
+## ✨ Features
 
-- 🤖 AI-powered meal planning using Google Gemini
-- 📊 Integrates with Google Sheets to load your favorite recipes
-- 💬 Interactive terminal chat interface
-- 💾 Save meal plans as JSON files
-- 🛒 Generate shopping lists
-- 🥗 Handle dietary restrictions and preferences
+- 🤖 **AI Meal Planning** - Powered by Google Gemini Flash 3
+- 📚 **Recipe Management** - Save and organize your favorite recipes with categories
+- 🥕 **Pantry Tracking** - Keep track of ingredients you have on hand
+- 🔍 **Recipe Search** - Find new recipes from the web using Tavily API
+- 🎤 **Voice Input** - Dictate your requests using speech-to-text
+- 🔗 **URL Parsing** - Add recipes directly from recipe websites and Instagram
+- 🌐 **Chrome Extension** - Save recipes while browsing
+- 🔐 **Google OAuth** - Secure authentication
+- 💾 **Firebase Storage** - Cloud-based data persistence
+- 🐳 **Docker Ready** - Easy deployment with Docker
 
-## Setup Instructions
+## 🚀 Quick Start
 
-### 1. Install Dependencies
+### Prerequisites
+
+- Python 3.11+
+- Docker (optional, for containerized deployment)
+- Google Cloud account (for OAuth and Firebase)
+- Gemini API key
+- Tavily API key
+
+### 1. Clone the Repository
 
 ```bash
-pip install -r requirements.txt
+git clone https://github.com/adityabits/plan_and_pantry.git
+cd plan_and_pantry
 ```
 
-### 2. Set up Google Gemini API
+### 2. Set Up Environment Variables
 
-1. Go to [Google AI Studio](https://makersuite.google.com/app/apikey)
-2. Create an API key for Gemini
-3. Copy the API key
-
-### 3. Set up Google Sheets Integration
-
-1. Go to [Google Cloud Console](https://console.cloud.google.com/)
-2. Create a new project or select an existing one
-3. Enable the Google Sheets API
-4. Create a Service Account:
-   - Go to "Credentials" → "Create Credentials" → "Service Account"
-   - Download the JSON credentials file
-   - Save it securely on your system
-
-5. Share your Google Sheet with the service account:
-   - Open your Google Sheet
-   - Click "Share"
-   - Add the service account email (found in the JSON file) with "Viewer" permissions
-
-### 4. Configure Environment Variables
-
-Create a `.env` file in the project directory:
+Copy the example environment file:
 
 ```bash
 cp .env.example .env
 ```
 
-Edit the `.env` file with your actual values:
+Edit `.env` with your credentials:
 
-```
-GEMINI_API_KEY=your_actual_gemini_api_key
-GOOGLE_SHEETS_CREDENTIALS_PATH=/path/to/your/service-account-credentials.json
-RECIPE_SHEET_ID=10cSSQa11vUPxu_fGrBkL17gn4QcYIxcvaZtrDZpzlb8
-```
-
-### 5. Prepare Your Google Sheet
-
-Make sure your Google Sheet has a column named "Name" containing your favorite recipe names.
-
-## Usage
-
-### Terminal Version (Legacy)
 ```bash
-python meal_planner.py
+# Gemini API Key (get from https://makersuite.google.com/app/apikey)
+GEMINI_API_KEY=your_gemini_api_key_here
+
+# Tavily API Key (get from https://tavily.com)
+TAVILY_API_KEY=your_tavily_api_key_here
+
+# Google OAuth (from Google Cloud Console)
+GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=your-client-secret
+
+# Firebase credentials (base64 encoded)
+FIREBASE_CREDENTIALS_JSON=base64_encoded_json_here
+
+# Flask configuration
+SECRET_KEY=your-secret-key-here
 ```
 
-### Web Application (Recommended)
+### 3. Set Up Firebase
+
+1. Go to [Firebase Console](https://console.firebase.google.com/)
+2. Create a new project
+3. Enable **Realtime Database**
+4. Go to Project Settings → Service Accounts
+5. Generate a new private key (download JSON)
+6. Encode the JSON file:
+   ```bash
+   base64 -i your-firebase-key.json
+   ```
+7. Add the base64 string to `FIREBASE_CREDENTIALS_JSON` in `.env`
+
+### 4. Set Up Google OAuth
+
+1. Go to [Google Cloud Console](https://console.cloud.google.com/)
+2. Create a new project or select existing
+3. Enable Google+ API
+4. Go to Credentials → Create Credentials → OAuth 2.0 Client ID
+5. Application type: Web application
+6. Authorized redirect URIs:
+   - `http://localhost:8080/callback` (for local dev)
+   - Your production URL + `/callback`
+7. Copy Client ID and Client Secret to `.env`
+
+### 5. Run the Application
+
+#### Option A: Docker (Recommended)
+
 ```bash
+# Quick restart (uses cache)
+./restart.sh
+
+# Full rebuild
+./rebuild.sh
+```
+
+Access at: http://localhost:8080
+
+#### Option B: Local Python
+
+```bash
+# Install dependencies
+pip install -r requirements.txt
+
+# Run the app
 python app.py
 ```
 
-Then open your browser to: `http://localhost:5000`
+Access at: http://localhost:8080
 
-### Web Interface Features
+## 📖 Usage
 
-- **Chat Interface**: Interactive conversation with the AI
-- **Quick Prompts**: Pre-made prompts for common requests
-- **View Data**: See your recipes, ingredients, and staples
-- **Save Plans**: Export meal plans to JSON files
-- **Responsive Design**: Works on desktop and mobile
+### Chat Interface
 
-### Quick Prompts Available
+Ask the AI assistant to:
+- "What should I cook this week?"
+- "I have chicken and rice in my fridge"
+- "Search for easy pasta recipes"
+- "Add spaghetti carbonara to my favorites"
+- "I'm out of milk and eggs"
 
-- "Plan meals for this week"
-- "Create a shopping list for 3 days"  
-- "Suggest vegetarian meals"
-- "Plan meals using my favorite recipes"
+### Managing Data
 
-### Terminal Commands (Legacy Version)
+Click the menu (☰) to:
+- **View Favorites** - See all your saved recipes organized by category
+- **View Ingredients** - Check your pantry inventory
+- **View Preferences** - Manage dietary restrictions and preferences
+- **Clear Chat** - Start a fresh conversation
 
-- `quit/exit/q` - Exit the application
-- `help` - Show available commands
-- `recipes` - Display your favorite recipes
-- `ingredients` - Show available ingredients
-- `save` - Save current conversation
-- `clear` - Clear chat history
-- `reload` - Reload data from Google Sheets
+### Voice Input
 
-## Troubleshooting
+Click the microphone button (🎤) to:
+1. Record your message
+2. Automatically transcribe and send
+3. Get AI response
 
-- If Google Sheets integration fails, the app will run without favorite recipes
-- Make sure your service account has access to the Google Sheet
-- Verify your API keys are correct in the `.env` file
-- Check that the "Name" column exists in your Google Sheet
+### Adding Recipes
+
+Three ways to add recipes:
+
+1. **Natural Language**: "Add chicken tikka masala to my favorites"
+2. **From URL**: "Add to favorites https://www.allrecipes.com/recipe/123"
+3. **Manual Form**: Click "+ Add Recipe" in the Favorites modal
+
+### Chrome Extension
+
+Save recipes while browsing:
+1. Install the extension from `chrome_extension/`
+2. Navigate to a recipe page
+3. Click the extension icon
+4. Recipe is automatically saved to your favorites
+
+## 🛠️ Development
+
+### Project Structure
+
+```
+plan_and_pantry/
+├── app.py                 # Main Flask application
+├── firebase_service.py    # Firebase integration
+├── url_parser.py          # Recipe URL parsing
+├── templates/             # HTML templates
+│   └── index.html        # Main chat interface
+├── static/               # CSS, images
+├── chrome_extension/     # Browser extension
+├── Dockerfile            # Docker configuration
+├── docker-compose.yml    # Docker Compose setup
+├── requirements.txt      # Python dependencies
+├── restart.sh            # Quick Docker restart
+└── rebuild.sh            # Full Docker rebuild
+
+```
+
+### Available Scripts
+
+- `./restart.sh` - Quick restart with Docker cache (~10-30s)
+- `./rebuild.sh` - Full rebuild without cache (~2-3min)
+- `./deploy.sh` - Deploy to Google Cloud Run
+
+### Docker Commands
+
+```bash
+# View logs
+docker-compose logs -f meal-planner
+
+# Stop containers
+docker-compose down
+
+# Restart without rebuild
+docker-compose restart
+```
+
+## 🌐 Deployment
+
+### Google Cloud Run
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for detailed deployment instructions.
+
+Quick deploy:
+```bash
+./deploy.sh
+```
+
+## 🔑 API Keys
+
+### Gemini API
+1. Visit [Google AI Studio](https://makersuite.google.com/app/apikey)
+2. Create an API key
+3. Add to `.env` as `GEMINI_API_KEY`
+
+### Tavily API
+1. Visit [Tavily](https://tavily.com)
+2. Sign up and create an API key
+3. Add to `.env` as `TAVILY_API_KEY`
+
+## 🤝 Contributing
+
+Contributions are welcome! Please feel free to submit a Pull Request.
+
+## 📝 License
+
+This project is open source and available under the MIT License.
+
+## 🙏 Acknowledgments
+
+- Powered by Google Gemini Flash 3
+- Recipe search by Tavily API
+- Built with Flask and Firebase
+- UI enhanced with voice input capabilities
+
+---
+
+**Built with ❤️ and AI assistance from Claude Code**

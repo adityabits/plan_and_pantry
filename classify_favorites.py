@@ -9,9 +9,9 @@ import os
 import sys
 import json
 import logging
-import yaml
 import google.generativeai as genai
 from firebase_service import FirebaseService
+from dotenv import load_dotenv
 
 # Set up logging
 logging.basicConfig(
@@ -20,18 +20,13 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-def load_env_yaml():
-    """Load environment variables from env.yaml file"""
+def load_env():
+    """Load environment variables from .env file"""
     try:
-        with open('env.yaml', 'r') as file:
-            env_vars = yaml.safe_load(file)
-            for key, value in env_vars.items():
-                os.environ[key] = str(value)
-            logger.info(f"Loaded {len(env_vars)} environment variables from env.yaml")
-    except FileNotFoundError:
-        logger.warning("env.yaml file not found, using existing environment variables")
+        load_dotenv()
+        logger.info("Loaded environment variables from .env file")
     except Exception as e:
-        logger.error(f"Error loading env.yaml: {e}")
+        logger.error(f"Error loading .env: {e}")
         sys.exit(1)
 
 class FavoritesClassifier:
@@ -39,7 +34,7 @@ class FavoritesClassifier:
     
     def __init__(self):
         # Load environment variables
-        load_env_yaml()
+        load_env()
         
         # Initialize Firebase
         self.firebase = FirebaseService()

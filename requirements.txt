@@ -1,8 +1,6 @@
 google-generativeai>=0.3.0
 google-cloud-speech>=2.21.0
 python-dotenv>=1.0.0
-gspread>=5.0.0
-google-auth>=2.0.0
 flask>=2.3.0
 gunicorn>=21.0.0
 authlib>=1.2.0

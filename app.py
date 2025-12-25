@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-Meal Planner Web App
-A Flask-based web application that uses Google Gemini to help plan meals
-and reads favorite recipes from a Google Sheet.
+Plan And Pantry - AI Meal Planner
+A Flask-based web application that uses Google Gemini Flash 3 to help plan meals,
+manage recipes, track pantry items, and search for new recipes using Tavily API.
+Stores user data in Firebase Realtime Database.
 """
 
 import os
@@ -70,19 +71,8 @@ else:
     oauth = None
     google = None
 
-# Email allowlist removed - app is now open to all authenticated users
-
 def login_required(f):
     """Decorator to require authentication"""
-    @wraps(f)
-    def decorated_function(*args, **kwargs):
-        if 'user' not in session:
-            return redirect(url_for('login'))
-        return f(*args, **kwargs)
-    return decorated_function
-
-def allowed_user_required(f):
-    """Decorator to require user authentication (no email restrictions)"""
     @wraps(f)
     def decorated_function(*args, **kwargs):
         if 'user' not in session:
@@ -284,7 +274,7 @@ class MealPlannerService:
                     },
                     {
                         "name": "search_recipes",
-                        "description": "Search the web for recipes using Tavily API. Use this when users ask to find recipes, search for recipe ideas, or look up recipes for specific ingredients or cuisines. Returns recipe URLs and descriptions that match the search query.",
+                        "description": "INTERNAL TOOL: Search the web for recipes using Tavily API. Use this to gather recipe information that you will use to make personalized suggestions. The search results are for your reference only - do not show them directly to the user. Instead, use the URLs and descriptions to craft thoughtful recipe suggestions in your own words.",
                         "parameters": {
                             "type": "object",
                             "properties": {
@@ -379,7 +369,7 @@ When planning meals or suggesting recipes:
 5. Suggest recipes with overlapping preparation steps, to reduce effort
 6. Be innovative and think outside the box, and not stick to user's favorite listed recipes
 7. Use the available tools when users mention adding or removing ingredients, recipes, or preferences to automatically update their profile
-8. ALWAYS use the search_recipes tool as an intermediate step to look for recipe URLs to include in your response, and to find recipes similar to user's favorites to add variety
+8. Use the search_recipes tool to find recipe URLs and ideas. IMPORTANT: Do not show raw search results to users - instead, use the information to craft personalized suggestions with recipe names and URLs
 9. MANDATORY: After using any tool, you MUST provide a text response with suggestions or commentary - NEVER respond with only a function call
 10. IMPORTANT: When suggesting recipes from the user's favorites, ALWAYS include the URL if available so they can easily access the full recipe
 
@@ -611,7 +601,7 @@ IMPORTANT FORMATTING: Use markdown formatting in your responses:
                     if not results:
                         return f"No recipes found for '{query}'"
 
-                    # Format results for LLM
+                    # Format results for LLM (internal use only - don't show to user)
                     formatted_results = []
                     for i, result in enumerate(results, 1):
                         title = result.get('title', 'Unknown Recipe')
@@ -619,7 +609,7 @@ IMPORTANT FORMATTING: Use markdown formatting in your responses:
                         content = result.get('content', 'No description available')
 
                         formatted_results.append(
-                            f"{i}. **{title}**\n"
+                            f"{i}. {title}\n"
                             f"   URL: {url}\n"
                             f"   {content[:200]}..." if len(content) > 200 else content
                         )
@@ -627,7 +617,8 @@ IMPORTANT FORMATTING: Use markdown formatting in your responses:
                     result_text = "\n\n".join(formatted_results)
                     logger.info(f"Found {len(results)} recipes for '{query}'")
 
-                    return f"🔍 Found {len(results)} recipes for '{query}':\n\n{result_text}"
+                    # Return results for LLM to process (will not be shown directly to user)
+                    return f"[INTERNAL] Found {len(results)} recipes. Use these to make suggestions:\n\n{result_text}"
 
                 except Exception as e:
                     logger.error(f"Tavily search error: {e}")
@@ -750,11 +741,14 @@ IMPORTANT FORMATTING: Use markdown formatting in your responses:
                 if text_parts:
                     logger.info(f"✅ Got text response after {function_call_count + 1} API calls")
                     final_text_response = "".join(text_parts)
-                    
-                    # Combine with function results if any
+
+                    # Combine with function results if any (exclude internal results)
                     if all_function_results:
-                        final_text_response = "\n\n".join(all_function_results) + "\n\n" + final_text_response
-                    
+                        # Filter out internal results (like search results that shouldn't be shown)
+                        user_visible_results = [r for r in all_function_results if not r.startswith("[INTERNAL]")]
+                        if user_visible_results:
+                            final_text_response = "\n\n".join(user_visible_results) + "\n\n" + final_text_response
+
                     logger.info(f"📄 Final combined response: {final_text_response[:500]}...")
                     return final_text_response
                 
@@ -783,15 +777,21 @@ IMPORTANT FORMATTING: Use markdown formatting in your responses:
             # If we exit the loop, we either hit max calls or had an error
             if function_call_count >= max_function_calls:
                 logger.warning(f"Max function calls ({max_function_calls}) reached")
-                # Return function results if we have them
+                # Return function results if we have them (exclude internal results)
                 if all_function_results:
-                    return "\n\n".join(all_function_results) + "\n\nI've completed the requested actions. What would you like to do next?"
+                    user_visible_results = [r for r in all_function_results if not r.startswith("[INTERNAL]")]
+                    if user_visible_results:
+                        return "\n\n".join(user_visible_results) + "\n\nI've completed the requested actions. What would you like to do next?"
+                    return "I've completed the requested actions. What would you like to do next?"
             
             # If we broke out of the loop due to empty responses, provide a helpful fallback
             if not response or not response.candidates or not response.candidates[0].content or not response.candidates[0].content.parts:
                 logger.warning("❌ All retries failed - providing fallback response")
                 if all_function_results:
-                    return "\n\n".join(all_function_results) + "\n\n✅ I've completed your request, but I'm having trouble generating a detailed response right now. Please let me know if you need anything else!"
+                    user_visible_results = [r for r in all_function_results if not r.startswith("[INTERNAL]")]
+                    if user_visible_results:
+                        return "\n\n".join(user_visible_results) + "\n\n✅ I've completed your request, but I'm having trouble generating a detailed response right now. Please let me know if you need anything else!"
+                    return "✅ I've completed your request, but I'm having trouble generating a detailed response right now. Please let me know if you need anything else!"
                 else:
                     # Generate a contextual fallback based on the user input
                     fallback_responses = [
@@ -885,13 +885,16 @@ IMPORTANT FORMATTING: Use markdown formatting in your responses:
                         else:
                             response_text = ""
                             logger.info("📝 No text response")
-                            
+
                         if function_results:
                             logger.info(f"🔧 Function results: {function_results}")
-                            if response_text:
-                                response_text += "\n\n" + "\n".join(function_results)
-                            else:
-                                response_text = "\n".join(function_results)
+                            # Filter out internal results
+                            user_visible_results = [r for r in function_results if not r.startswith("[INTERNAL]")]
+                            if user_visible_results:
+                                if response_text:
+                                    response_text += "\n\n" + "\n".join(user_visible_results)
+                                else:
+                                    response_text = "\n".join(user_visible_results)
                         
                         # Fallback to original text if no processing happened
                         if not response_text and not function_results:
@@ -1018,7 +1021,7 @@ def logout():
     return redirect(url_for('login'))
 
 @app.route('/')
-@allowed_user_required
+@login_required
 def index():
     """Main page"""
     if not meal_planner:
@@ -1031,7 +1034,7 @@ def index():
     return render_template('index.html')
 
 @app.route('/chat', methods=['POST'])
-@allowed_user_required
+@login_required
 def chat():
     """Handle chat messages"""
     if not meal_planner:
@@ -1081,7 +1084,7 @@ def chat():
     })
 
 @app.route('/favorites')
-@allowed_user_required
+@login_required
 def favorites():
     """Get user's favorite recipes"""
     if not meal_planner:
@@ -1102,7 +1105,7 @@ def favorites():
         return jsonify({'error': 'Failed to load favorites'}), 500
 
 @app.route('/ingredients')
-@allowed_user_required
+@login_required
 def ingredients():
     """Get user's ingredients"""
     if not meal_planner:
@@ -1127,7 +1130,7 @@ def ingredients():
         return jsonify({'error': 'Failed to load ingredients'}), 500
 
 @app.route('/preferences')
-@allowed_user_required
+@login_required
 def preferences():
     """Get user's preferences"""
     if not meal_planner:
@@ -1152,7 +1155,7 @@ def preferences():
         return jsonify({'error': 'Failed to load preferences'}), 500
 
 @app.route('/clear_history', methods=['POST'])
-@allowed_user_required
+@login_required
 def clear_history():
     """Clear chat history"""
     user_id = session.get('user', {}).get('id')
@@ -1171,7 +1174,7 @@ def clear_history():
     return jsonify({'success': True})
 
 @app.route('/favorites/<path:recipe_name>', methods=['DELETE'])
-@allowed_user_required
+@login_required
 def delete_favorite(recipe_name):
     """Delete a specific favorite recipe"""
     if not meal_planner:
@@ -1200,7 +1203,7 @@ def delete_favorite(recipe_name):
         return jsonify({'error': 'Failed to delete favorite'}), 500
 
 @app.route('/ingredients/<path:ingredient_name>', methods=['DELETE'])
-@allowed_user_required
+@login_required
 def delete_ingredient(ingredient_name):
     """Delete a specific ingredient"""
     if not meal_planner:
@@ -1229,7 +1232,7 @@ def delete_ingredient(ingredient_name):
         return jsonify({'error': 'Failed to delete ingredient'}), 500
 
 @app.route('/preferences/<path:preference_name>', methods=['DELETE'])
-@allowed_user_required
+@login_required
 def delete_preference(preference_name):
     """Delete a specific preference"""
     if not meal_planner:
@@ -1259,7 +1262,7 @@ def delete_preference(preference_name):
 
 # Debug endpoint to check user data
 @app.route('/debug/user_info')
-@allowed_user_required
+@login_required
 def debug_user_info():
     """Debug endpoint to check user info"""
     user_id = session.get('user', {}).get('id')
@@ -1280,7 +1283,7 @@ def debug_user_info():
 
 # Debug endpoint to cleanup user data
 @app.route('/debug/cleanup')
-@allowed_user_required
+@login_required
 def debug_cleanup():
     """Debug endpoint to manually trigger data cleanup"""
     user_id = session.get('user', {}).get('id')
@@ -1310,7 +1313,7 @@ def debug_cleanup():
 
 # API endpoints for manual additions
 @app.route('/api/favorites', methods=['POST'])
-@allowed_user_required
+@login_required
 def api_add_favorite():
     """Add a favorite recipe manually"""
     try:
@@ -1367,7 +1370,7 @@ def api_add_favorite():
         return jsonify({'error': str(e)}), 500
 
 @app.route('/api/ingredients', methods=['POST'])
-@allowed_user_required
+@login_required
 def api_add_ingredient():
     """Add an ingredient manually"""
     try:
@@ -1402,7 +1405,7 @@ def api_add_ingredient():
         return jsonify({'error': str(e)}), 500
 
 @app.route('/api/preferences', methods=['POST'])
-@allowed_user_required
+@login_required
 def api_add_preference():
     """Add a preference manually"""
     try:
@@ -1438,7 +1441,7 @@ def api_add_preference():
 
 
 @app.route('/api/extract-recipe', methods=['POST', 'OPTIONS'])
-@allowed_user_required
+@login_required
 def api_extract_recipe():
     """Extract recipe from provided content and automatically save to favorites"""
     # Handle CORS preflight requests
@@ -1553,7 +1556,7 @@ def api_extract_recipe():
 
 
 @app.route('/api/user-info', methods=['GET'])
-@allowed_user_required
+@login_required
 def api_user_info():
     """Get current user information for Chrome extension"""
     try:
@@ -1689,7 +1692,7 @@ def api_extension_token():
 
 
 @app.route('/api/transcribe', methods=['POST'])
-@allowed_user_required
+@login_required
 def transcribe_audio():
     """Transcribe audio to text using Google Speech-to-Text"""
     try:

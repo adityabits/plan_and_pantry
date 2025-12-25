@@ -86,16 +86,16 @@ Your Flask app needs these new endpoints (already implemented):
 ### `/api/extract-recipe` (POST)
 ```python
 @app.route('/api/extract-recipe', methods=['POST', 'OPTIONS'])
-@allowed_user_required
+@login_required
 def api_extract_recipe():
     # Accepts: {url, title, content, domain}
     # Returns: {success: true, recipe: {...}}
 ```
 
-### `/api/user-info` (GET)  
+### `/api/user-info` (GET)
 ```python
 @app.route('/api/user-info', methods=['GET'])
-@allowed_user_required
+@login_required
 def api_user_info():
     # Returns: {id, name, email, picture}
 ```
