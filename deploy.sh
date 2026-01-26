@@ -25,7 +25,6 @@ if [ ! -f .env ]; then
 fi
 
 # Load environment variables from .env and build the env-vars string
-# Note: Sensitive values like credentials should use Secret Manager instead
 echo "📋 Loading environment variables from .env..."
 ENV_VARS=""
 while IFS='=' read -r key value; do
@@ -34,12 +33,6 @@ while IFS='=' read -r key value; do
 
     # Remove quotes from value if present
     value=$(echo "$value" | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//")
-
-    # Skip sensitive variables that should use Secret Manager
-    if [[ "$key" == "SECRET_KEY" ]] || [[ "$key" == "GOOGLE_SHEETS_CREDENTIALS_JSON" ]] || [[ "$key" == "FIREBASE_CREDENTIALS_JSON" ]]; then
-        echo "⏭️  Skipping $key (should use Secret Manager)"
-        continue
-    fi
 
     # Add to ENV_VARS string
     if [ -z "$ENV_VARS" ]; then
@@ -63,7 +56,6 @@ gcloud run deploy ${SERVICE_NAME} \
     --timeout 300 \
     --port 8080 \
     --set-env-vars="$ENV_VARS" \
-    --set-secrets="SECRET_KEY=flask-secret-key:latest" \
     --project ${PROJECT_ID}
 
 echo ""
